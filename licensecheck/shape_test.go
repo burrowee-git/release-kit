@@ -14,6 +14,8 @@ func TestClassifyKeepsAnyCopyrightLineWithASecondSentence(t *testing.T) {
 		"Copyright 2020 Foo, resale prohibited",
 		"Copyright 2020 Foo Corp; may not be resold.",
 		"© 2021 Foo. Evaluation copy.",
+		"Copyright 2020 Foo. Resale Prohibited.",
+		"Copyright 2020 Foo Inc. No Military Use",
 	} {
 		if got := Classify(line + "\n\n" + mitBody(t)); got != Unrecognised {
 			t.Errorf("Classify(%q + MIT) = %q, want %q", line, got, Unrecognised)

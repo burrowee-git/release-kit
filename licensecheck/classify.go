@@ -15,14 +15,8 @@ const (
 	noCopyright  = "(no copyright line in the license or NOTICE)"
 	wildcard     = "(?:[a-z0-9]+ ){0,12}"
 	tailSuffix   = ".tail.txt"
+	optionalLine = "?? "
 )
-
-var licenseTermWords = []string{
-	"license", "licence", "licensed", "licenced", "licenses", "licensing", "permission", "permitted", "permit",
-	"terms", "term", "conditions", "condition", "gpl", "lgpl", "agpl", "gnu", "use", "used", "using",
-	"commercial", "noncommercial", "distribute", "distributed", "distribution", "redistribute", "redistribution",
-	"sell", "sale", "not", "only", "except", "warranty", "public", "domain", "proprietary", "restricted",
-}
 
 var Allowed = []string{"MIT", "MIT-0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Apache-2.0", "0BSD", "Zlib", "CC0-1.0", "Unlicense"}
 
@@ -73,7 +67,7 @@ func loadMatchers() []matcher {
 		id := strings.TrimSuffix(e.Name(), ".txt")
 		pattern := templatePattern("templates/" + e.Name())
 		if _, err := templates.ReadFile("templates/" + id + tailSuffix); err == nil {
-			pattern += "(?: " + templatePattern("templates/"+id+tailSuffix) + ")?"
+			pattern += "(?:" + templatePattern("templates/"+id+tailSuffix) + ")?"
 		}
 		out = append(out, matcher{id: id, re: regexp.MustCompile("^" + pattern + "$")})
 	}
@@ -85,23 +79,33 @@ func templatePattern(name string) string {
 	if err != nil {
 		panic(err)
 	}
-	var parts []string
-	for _, piece := range strings.Split(string(body), "<<>>") {
-		parts = append(parts, regexp.QuoteMeta(normalize(piece, false)))
+	var b strings.Builder
+	var plain []string
+	for _, line := range strings.Split(string(body), "\n") {
+		optional, ok := strings.CutPrefix(strings.TrimSpace(line), optionalLine)
+		if !ok {
+			plain = append(plain, line)
+			continue
+		}
+		b.WriteString(plainPattern(strings.Join(plain, "\n")))
+		plain = nil
+		b.WriteString("(?:" + regexp.QuoteMeta(normalize(optional, false)) + " )?")
 	}
-	return strings.Join(parts, " "+wildcard)
+	b.WriteString(plainPattern(strings.Join(plain, "\n")))
+	return b.String()
 }
 
-func plainCopyright(line string) bool {
-	if !copyrightRe.MatchString(line) {
-		return false
-	}
-	for _, w := range strings.Fields(nonWordRe.ReplaceAllString(strings.ToLower(line), " ")) {
-		if slices.Contains(licenseTermWords, w) {
-			return false
+func plainPattern(text string) string {
+	var b strings.Builder
+	for i, piece := range strings.Split(text, "<<>>") {
+		if i > 0 {
+			b.WriteString(wildcard)
+		}
+		if n := normalize(piece, false); n != "" {
+			b.WriteString(regexp.QuoteMeta(n) + " ")
 		}
 	}
-	return true
+	return b.String()
 }
 
 func normalize(text string, keepCopyright bool) string {
@@ -135,7 +139,7 @@ func Classify(text string) string {
 		}
 	}
 	for _, m := range matchers {
-		if m.re.MatchString(norm) {
+		if m.re.MatchString(norm + " ") {
 			return m.id
 		}
 	}

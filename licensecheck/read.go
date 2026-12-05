@@ -98,6 +98,9 @@ func ReadLockfile(path string) ([]Module, error) {
 		if key == "" || pkg.Dev {
 			continue
 		}
+		if _, scanned := lf.Packages[pkg.Resolved]; pkg.Link && scanned {
+			continue
+		}
 		name := packageName(key, pkg.Name)
 		dir := filepath.Join(root, filepath.FromSlash(key))
 		if pkg.Link {

@@ -26,7 +26,7 @@ func readFixture(t *testing.T, name string) string {
 
 func writeProxyModule(t *testing.T, proxy string, m fixtureModule) {
 	t.Helper()
-	dir := filepath.Join(proxy, m.path, "@v")
+	dir := filepath.Join(proxy, escapeModPath(m.path), "@v")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

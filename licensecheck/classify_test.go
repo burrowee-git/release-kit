@@ -54,8 +54,8 @@ func TestClassifyRefusedFamilies(t *testing.T) {
 		"Business Source License 1.1":                   "BUSL",
 		"\"Commons Clause\" License Condition v1.0":     "Commons-Clause",
 		"Licensed for non-commercial use only. MIT ...": "Non-Commercial",
-		"":                                              NoLicense,
-		"Some bespoke words nobody has seen.":           Unrecognised,
+		"":                                    NoLicense,
+		"Some bespoke words nobody has seen.": Unrecognised,
 	} {
 		if got := Classify(text); got != want {
 			t.Errorf("Classify(%q) = %q, want %q", text, got, want)

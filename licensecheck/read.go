@@ -1,0 +1,90 @@
+package licensecheck
+
+import (
+	"debug/buildinfo"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"unicode"
+)
+
+func ReadBinary(bin, modCache string) ([]Module, error) {
+	if modCache == "" {
+		return nil, errors.New("licensecheck: module cache path is empty")
+	}
+	info, err := buildinfo.ReadFile(bin)
+	if err != nil {
+		return nil, fmt.Errorf("licensecheck: %s: %w", bin, err)
+	}
+	var mods []Module
+	for _, d := range info.Deps {
+		src := d
+		if d.Replace != nil {
+			src = d.Replace
+		}
+		m := Module{Path: d.Path, Version: src.Version}
+		if src.Version != "" {
+			m.Dir = filepath.Join(modCache, escapeModPath(src.Path)+"@"+escapeModPath(src.Version))
+		}
+		mods = append(mods, m)
+	}
+	return mods, nil
+}
+
+func escapeModPath(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsUpper(r) {
+			b.WriteByte('!')
+			r = unicode.ToLower(r)
+		}
+		b.WriteRune(r)
+	}
+	return filepath.FromSlash(b.String())
+}
+
+type lockfile struct {
+	LockfileVersion int                    `json:"lockfileVersion"`
+	Packages        map[string]lockPackage `json:"packages"`
+}
+
+type lockPackage struct {
+	Version  string `json:"version"`
+	Dev      bool   `json:"dev"`
+	Link     bool   `json:"link"`
+	Resolved string `json:"resolved"`
+}
+
+func ReadLockfile(path string) ([]Module, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("licensecheck: %w", err)
+	}
+	var lf lockfile
+	if err := json.Unmarshal(b, &lf); err != nil {
+		return nil, fmt.Errorf("licensecheck: %s: %w", path, err)
+	}
+	if lf.LockfileVersion < 2 || lf.Packages == nil {
+		return nil, fmt.Errorf("licensecheck: %s: lockfileVersion %d has no packages map; want 2 or 3", path, lf.LockfileVersion)
+	}
+	root := filepath.Dir(path)
+	var mods []Module
+	for _, key := range slices.Sorted(maps.Keys(lf.Packages)) {
+		pkg := lf.Packages[key]
+		if key == "" || pkg.Dev {
+			continue
+		}
+		name := key[strings.LastIndex(key, "node_modules/")+len("node_modules/"):]
+		dir := filepath.Join(root, filepath.FromSlash(key))
+		if pkg.Link {
+			dir = filepath.Join(root, filepath.FromSlash(pkg.Resolved))
+		}
+		mods = append(mods, Module{Path: name, Version: pkg.Version, Dir: dir})
+	}
+	return mods, nil
+}

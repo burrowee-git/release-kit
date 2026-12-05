@@ -70,6 +70,13 @@ func TestClassifyRejectsTrailingAdditionsToAnAllowedText(t *testing.T) {
 	}
 }
 
+func TestClassifyChecksApacheListItemsThatStartWithC(t *testing.T) {
+	text := strings.Replace(readFixture(t, "Apache-2.0"), "(c) You must retain", "(c) You need not retain", 1)
+	if got := Classify(text); got != Unrecognised {
+		t.Errorf("Classify(Apache with clause (c) altered) = %q", got)
+	}
+}
+
 func TestCopyrightLinePrefersLicenseThenNotice(t *testing.T) {
 	if got := copyrightLine(readFixture(t, "BSD-2-Clause"), ""); got != "Copyright (c) 2015, Dave Cheney <dave@cheney.net>" {
 		t.Errorf("copyrightLine = %q", got)

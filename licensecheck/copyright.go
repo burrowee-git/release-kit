@@ -11,7 +11,8 @@ import (
 const yearSpan = `\d{4}(?:\s*[-–]\s*(?:\d{4}|present))?`
 
 var (
-	noticeRe        = regexp.MustCompile(`(?i)^(?:(\p{Lu}\p{L}*)\s+)?(copyright\s*(?:\(c\)|©)?|\(c\)|©)\s*((?:` + yearSpan + `)(?:\s*,\s*` + yearSpan + `)*)?\s*,?\s*(.*)$`)
+	noticeRe        = regexp.MustCompile(`(?i)^(copyright\s*(?:\(c\)|©)?|\(c\)|©)\s*((?:` + yearSpan + `)(?:\s*,\s*` + yearSpan + `)*)?\s*,?\s*(.*)$`)
+	markerStartRe   = regexp.MustCompile(`(?i)^(?:copyright|\(c\)|©)`)
 	reservedEnd     = regexp.MustCompile(`(?i)[\s.,;]*all rights reserved\.?$`)
 	reservedOnly    = regexp.MustCompile(`(?i)^all rights reserved\.?$`)
 	restrictionRe   = regexp.MustCompile(`\b(?:prohibit\w*|forbid\w*|restrict\w*|except\w*|evaluation|military|resale|noncommercial|non commercial|not for|may not|must not|only for|internal use|no(?: [a-z0-9]+){0,3} use)\b`)
@@ -24,7 +25,7 @@ var bodyWordsAfterMarker = []string{"notice", "notices", "holder", "holders", "o
 
 func plainCopyright(line string) bool {
 	s := strings.TrimSpace(line)
-	if !noticeRe.MatchString(s) || hasRestriction(s) {
+	if !noticeRe.MatchString(withoutLeadingWord(s)) || hasRestriction(s) {
 		return false
 	}
 	for _, sentence := range splitSentences(s) {
@@ -33,6 +34,18 @@ func plainCopyright(line string) bool {
 		}
 	}
 	return true
+}
+
+func withoutLeadingWord(s string) string {
+	if markerStartRe.MatchString(s) {
+		return s
+	}
+	word, rest, ok := strings.Cut(s, " ")
+	first, _ := utf8.DecodeRuneInString(word)
+	if !ok || !unicode.IsUpper(first) || !strings.ContainsFunc(word, unicode.IsLetter) || strings.ContainsAny(word, ".,;:") {
+		return s
+	}
+	return strings.TrimLeft(rest, " ")
 }
 
 func hasRestriction(s string) bool {
@@ -68,12 +81,12 @@ func endsWithAbbreviation(s string) bool {
 }
 
 func plainSentence(sentence string) bool {
-	m := noticeRe.FindStringSubmatch(strings.TrimRight(sentence, " ."))
+	m := noticeRe.FindStringSubmatch(withoutLeadingWord(strings.TrimRight(sentence, " .")))
 	if m == nil {
 		return false
 	}
-	marker, years := strings.ToLower(m[2]), m[3]
-	holder := strings.TrimRight(reservedEnd.ReplaceAllString(m[4], ""), " .,")
+	marker, years := strings.ToLower(m[1]), m[2]
+	holder := strings.TrimRight(reservedEnd.ReplaceAllString(m[3], ""), " .,")
 	if !strings.ContainsFunc(holder, unicode.IsLetter) {
 		return false
 	}

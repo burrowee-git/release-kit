@@ -45,20 +45,38 @@ os.WriteFile(filepath.Join(kit, "THIRD_PARTY_NOTICES"), []byte(r.Notices), 0o644
 **Classification is by text, not by a declared field.** Files whose names begin
 `LICENSE`, `LICENCE`, `COPYING` or `UNLICENSE` are read; `NOTICE*` files go into the
 notices. The refused-family and non-commercial checks read the whole text,
-copyright lines included. For the template match, a line is set aside only when
-the **whole line** is a plain copyright notice: a marker (`Copyright`, `Copyright
-(c)`, `(c)` or `©`) with years (`2020`, `2012-2020`, `2015-present`, `2016, 2018`),
-then a holder, then optionally `All rights reserved`. The holder is capitalised
-name words, the connectors `and`, `&`, `the`, `of`, `its`, `affiliates`,
-`contributors` and `authors` (with name particles such as `van` and `de`), an
-`<e-mail>` or URL, and a period only after an initial (`J. R. R. Tolkien`) or a
-company abbreviation (`Inc.`, `Ltd.`, `Corp.`, `LLC.`…). A company abbreviation
-may be followed only by a connector, a contact or the end of the line. A
-capitalised phrase with no punctuation cannot be told from a name and is read as
-one. Any other word, a second sentence, or a `;`
-keeps the line in the text, so it fails the match: `Copyright 2020 Foo. Resale
-prohibited.` is `unrecognised`, wherever in the file it sits. An `All rights
-reserved` line and a leading title line are also set aside. List markers are dropped, and the rest
+copyright lines included. For the template match, a copyright line is set aside
+for the notices only when every check below passes. A line that fails any check
+stays in the text, so the template match fails and the license is `unrecognised`,
+wherever in the file the line sits.
+
+1. **Sentences.** The line is split into sentences at `. ` and `; `, but not after
+   an initial (`J.`) or a company abbreviation (`Inc.`, `Ltd.`, `Corp.`…). Every
+   sentence must be a notice or `All rights reserved`. `Copyright 2020 Foo.
+   Resale prohibited.` fails. `Copyright (c) 2009, The Go Authors. Extensions
+   copyright (c) 2011, Miek Gieben.` passes.
+2. **Notice shape.** A notice sentence is one optional capitalised leading word
+   (`Extensions`, `Portions`), then a marker (`Copyright`, `Copyright (c)`,
+   `Copyright ©`, `(c)` or `©`), then optional years (`2020`, `2012-2020`,
+   `2015-present`, `2009, 2010, 2013-2016`), then a holder, then optionally `All
+   rights reserved`. The holder is free text in any case (`xtaci`, `the quic-go
+   authors & Google, Inc.`, `Felix Geisendörfer (felix@debuggable.com)`,
+   `<…>`). It must hold a letter, so `Copyright (c) 2014` with no holder fails. A
+   bare `(c)` or `©` needs years, so a list item such as `(c) You must retain`
+   stays in the text. A body line led by `copyright` (`copyright notice, this
+   list of conditions…`, `copyright holders…`) also stays in the text.
+3. **Restrictions.** A line that passes the shape still stays in the text when it
+   holds, in any case and as a phrase, a refused-family name or one of: `prohibit…`,
+   `forbid…`, `restrict…`, `except…`, `evaluation`, `military`, `resale`,
+   `non-commercial`, `noncommercial`, `not for`, `may not`, `must not`,
+   `only for`, `internal use`, or `no … use` (up to three words between).
+   `Copyright 2020 Foo Not For Resale` and `Copyright 2020 J. Resale Prohibited`
+   fail.
+
+**Accepted limit:** a restriction worded with none of those phrases is read as a
+holder name. Per-module policy review at cut time is the backstop. The full line
+always goes into `THIRD_PARTY_NOTICES`. An `All rights reserved` line and a
+leading title line are also set aside. List markers are dropped, and the rest
 is compared word for word with the canonical text in `templates/`. A holder's
 name may vary only where the template has `<<>>`. An added, removed or changed
 word anywhere else makes the text `unrecognised`. An Apache-2.0 text may end with

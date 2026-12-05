@@ -27,13 +27,18 @@ func ReadBinary(bin, modCache string) ([]Module, error) {
 		if d.Replace != nil {
 			src = d.Replace
 		}
-		m := Module{Path: d.Path, Version: src.Version}
-		if src.Version != "" {
-			m.Dir = filepath.Join(modCache, escapeModPath(src.Path)+"@"+escapeModPath(src.Version))
+		if isFilesystemPath(src.Path) {
+			mods = append(mods, Module{Path: d.Path})
+			continue
 		}
-		mods = append(mods, m)
+		dir := filepath.Join(modCache, escapeModPath(src.Path)+"@"+escapeModPath(src.Version))
+		mods = append(mods, Module{Path: d.Path, Version: src.Version, Dir: dir})
 	}
 	return mods, nil
+}
+
+func isFilesystemPath(p string) bool {
+	return filepath.IsAbs(p) || p == "." || p == ".." || hasAnyPrefix(p, "./", "../", `.\`, `..\`)
 }
 
 func escapeModPath(s string) string {

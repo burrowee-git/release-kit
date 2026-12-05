@@ -69,8 +69,12 @@ wherever in the file the line sits.
    list of conditions…`, `copyright holders…`) also stays in the text.
 3. **Restrictions.** A line that passes the shape still stays in the text when it
    holds, in any case and as a phrase, a refused-family name, a refused license's
-   short name as a whole word (`GPL`, `AGPL`, `LGPL`, `SSPL`, `GNU`,
-   `Commons Clause`; a holder such as `GPLabs` is not one), or one of: `prohibit…`,
+   short name (`GPL`, `AGPL`, `LGPL`, `SSPL`, `BUSL`, `GNU`, `Commons Clause`)
+   in any version or suffix spelling: the name alone or followed, directly or
+   after `-`, `_` or a space, by `v`, digits, dots, `+`, `-only` or `-or-later`
+   (`GPLv3`, `GPL 3`, `gpl_v2`, `AGPL-3.0+`, `LGPL-2.1-only`, `GPL-3.0-or-later`,
+   `BUSL-1.1`). A word that goes on with more letters (`GPLabs`, `Gnutella`,
+   `Busline`) is not one. Or it holds one of: `prohibit…`,
    `forbid…`, `restrict…`, `except…`, `evaluation`, `military`, `resale`,
    `non-commercial`, `noncommercial`, `not for`, `may not`, `must not`,
    `only for`, `internal use`, or `no … use` (up to three words between).

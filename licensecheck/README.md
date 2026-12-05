@@ -21,8 +21,8 @@ os.WriteFile(filepath.Join(kit, "THIRD_PARTY_NOTICES"), []byte(r.Notices), 0o644
 | Name | Meaning |
 |---|---|
 | `Module{Path, Version, Dir}` | one dependency; `Dir` is where its license files are read |
-| `ReadBinary(bin, modCache)` | `Dir` = `<modCache>/<escaped path>@<escaped version>` (the `go env GOMODCACHE` layout, `!` before upper case). A `replace` to a version uses the replacement's path and version; a `replace` to a local directory has no `Dir`, so it fails closed as `no-license` |
-| `ReadLockfile(path)` | every `packages` entry except the root and `"dev": true`; `Dir` = `<lockfile dir>/<key>` (a `link` entry: `<lockfile dir>/<resolved>`). A v1 lockfile, with no `packages` map, is an error. `devOptional` packages are kept: fail closed |
+| `ReadBinary(bin, modCache)` | `Dir` = `<modCache>/<escaped path>@<escaped version>` (the `go env GOMODCACHE` layout, `!` before upper case). A `replace` to a version uses the replacement's path and version; a `replace` to a filesystem path (`/…`, `./…`, `../…`, which buildinfo reports as version `(devel)`) has no `Dir` and an empty `Version`, so it fails closed as `no-license` |
+| `ReadLockfile(path)` | every `packages` entry except the root and `"dev": true`; `Dir` = `<lockfile dir>/<key>` (a `link` entry: `<lockfile dir>/<resolved>`). The name is the path after the last `node_modules` segment (`@scope/name` kept whole); a workspace or `file:` key with no `node_modules` segment takes the entry's `name`, else the key itself. A v1 lockfile, with no `packages` map, is an error. `devOptional` packages are kept: fail closed |
 | `Scan(mods, policy) Report` | `Report{Findings []Finding, Notices string}`; zero modules is a `no-modules` finding |
 | `Report.Err()` | nil when no findings, else one error naming every finding |
 | `Finding{Module, Version, License, Rule}` | `Error()` is `<module>@<version>: license <license>: <rule>` |
@@ -44,12 +44,17 @@ os.WriteFile(filepath.Join(kit, "THIRD_PARTY_NOTICES"), []byte(r.Notices), 0o644
 
 **Classification is by text, not by a declared field.** Files whose names begin
 `LICENSE`, `LICENCE`, `COPYING` or `UNLICENSE` are read; `NOTICE*` files go into the
-notices. Copyright lines (`Copyright <year|(c)|©>…`, `(c) <year>`), `All rights
-reserved` and a leading title line are set aside, list markers are dropped, and
-the rest is compared word for word with the canonical text in `templates/`. A
-holder's name may vary only where the template has `<<>>`. An added, removed or
-changed word makes the text `unrecognised`. An Apache-2.0 text may carry the
-standard appendix after `END OF TERMS AND CONDITIONS`. **Every** license file of a
+notices. The refused-family and non-commercial checks read the whole text,
+copyright lines included. For the template match, a plain copyright statement
+(`Copyright <year|(c)|©>…` or `(c) <year>…` holding no license-term word such as
+`licensed`, `use`, `terms`, `GPL` or `not`), an `All rights reserved` line and a
+leading title line are set aside; a copyright line that does hold such a word
+stays in the text, so it fails the match. List markers are dropped, and the rest
+is compared word for word with the canonical text in `templates/`. A holder's
+name may vary only where the template has `<<>>`. An added, removed or changed
+word anywhere else makes the text `unrecognised`. An Apache-2.0 text may end with
+the standard appendix (`templates/Apache-2.0.tail.txt`), matched word for word too,
+so nothing may follow or alter it. **Every** license file of a
 module must pass. A refused one wins over any other finding.
 
 ## Policy file

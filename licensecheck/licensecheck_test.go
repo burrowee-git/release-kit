@@ -131,7 +131,7 @@ func TestLockfileProductionPackagesOnly(t *testing.T) {
 		want []string
 	}{
 		{"lock-v2", []string{"@scope/util@2.1.0", "inner@0.2.0", "left-pad@1.3.0"}},
-		{"lock-v3", []string{"preact@10.19.3"}},
+		{"lock-v3", []string{"fsevents@2.3.3", "preact@10.19.3"}},
 	} {
 		t.Run(tc.dir, func(t *testing.T) {
 			lock := filepath.Join("testdata", tc.dir, "package-lock.json")

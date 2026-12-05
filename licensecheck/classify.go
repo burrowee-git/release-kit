@@ -14,7 +14,15 @@ const (
 	Unrecognised = "unrecognised"
 	noCopyright  = "(no copyright line in the license or NOTICE)"
 	wildcard     = "(?:[a-z0-9]+ ){0,12}"
+	tailSuffix   = ".tail.txt"
 )
+
+var licenseTermWords = []string{
+	"license", "licence", "licensed", "licenced", "licenses", "licensing", "permission", "permitted", "permit",
+	"terms", "term", "conditions", "condition", "gpl", "lgpl", "agpl", "gnu", "use", "used", "using",
+	"commercial", "noncommercial", "distribute", "distributed", "distribution", "redistribute", "redistribution",
+	"sell", "sale", "not", "only", "except", "warranty", "public", "domain", "proprietary", "restricted",
+}
 
 var Allowed = []string{"MIT", "MIT-0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Apache-2.0", "0BSD", "Zlib", "CC0-1.0", "Unlicense"}
 
@@ -59,24 +67,47 @@ func loadMatchers() []matcher {
 	}
 	var out []matcher
 	for _, e := range entries {
-		body, err := templates.ReadFile("templates/" + e.Name())
-		if err != nil {
-			panic(err)
+		if strings.HasSuffix(e.Name(), tailSuffix) {
+			continue
 		}
-		var parts []string
-		for _, piece := range strings.Split(string(body), "<<>>") {
-			parts = append(parts, regexp.QuoteMeta(normalize(piece)))
+		id := strings.TrimSuffix(e.Name(), ".txt")
+		pattern := templatePattern("templates/" + e.Name())
+		if _, err := templates.ReadFile("templates/" + id + tailSuffix); err == nil {
+			pattern += "(?: " + templatePattern("templates/"+id+tailSuffix) + ")?"
 		}
-		re := regexp.MustCompile("^" + strings.Join(parts, " "+wildcard) + "$")
-		out = append(out, matcher{id: strings.TrimSuffix(e.Name(), ".txt"), re: re})
+		out = append(out, matcher{id: id, re: regexp.MustCompile("^" + pattern + "$")})
 	}
 	return out
 }
 
-func normalize(text string) string {
+func templatePattern(name string) string {
+	body, err := templates.ReadFile(name)
+	if err != nil {
+		panic(err)
+	}
+	var parts []string
+	for _, piece := range strings.Split(string(body), "<<>>") {
+		parts = append(parts, regexp.QuoteMeta(normalize(piece, false)))
+	}
+	return strings.Join(parts, " "+wildcard)
+}
+
+func plainCopyright(line string) bool {
+	if !copyrightRe.MatchString(line) {
+		return false
+	}
+	for _, w := range strings.Fields(nonWordRe.ReplaceAllString(strings.ToLower(line), " ")) {
+		if slices.Contains(licenseTermWords, w) {
+			return false
+		}
+	}
+	return true
+}
+
+func normalize(text string, keepCopyright bool) string {
 	var kept []string
 	for _, line := range strings.Split(text, "\n") {
-		if copyrightRe.MatchString(line) || reservedRe.MatchString(line) {
+		if !keepCopyright && (plainCopyright(line) || reservedRe.MatchString(line)) {
 			continue
 		}
 		line = listMarkerRe.ReplaceAllString(line, "")
@@ -90,38 +121,28 @@ func normalize(text string) string {
 }
 
 func Classify(text string) string {
-	norm := normalize(text)
-	if norm == "" {
+	full := normalize(text, true)
+	if full == "" {
 		return NoLicense
 	}
+	norm := normalize(text, false)
 	if strings.HasPrefix(norm, "mozilla public license version 2 0") {
 		return "MPL-2.0"
 	}
 	for _, f := range refusedFamilies {
-		if strings.Contains(norm, f.phrase) {
+		if strings.Contains(full, f.phrase) {
 			return f.id
 		}
 	}
-	for _, candidate := range []string{norm, withoutApacheAppendix(norm)} {
-		for _, m := range matchers {
-			if m.re.MatchString(candidate) {
-				return m.id
-			}
+	for _, m := range matchers {
+		if m.re.MatchString(norm) {
+			return m.id
 		}
 	}
-	if strings.Contains(norm, "non commercial") || strings.Contains(norm, "noncommercial") {
+	if strings.Contains(full, "non commercial") || strings.Contains(full, "noncommercial") {
 		return "Non-Commercial"
 	}
 	return Unrecognised
-}
-
-func withoutApacheAppendix(norm string) string {
-	const end = "end of terms and conditions"
-	i := strings.Index(norm, end+" appendix how to apply the apache license to your work")
-	if i < 0 {
-		return norm
-	}
-	return norm[:i+len(end)]
 }
 
 func copyrightLine(license, notice string) string {

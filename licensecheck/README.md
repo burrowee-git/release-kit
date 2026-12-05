@@ -51,8 +51,11 @@ the **whole line** is a plain copyright notice: a marker (`Copyright`, `Copyrigh
 then a holder, then optionally `All rights reserved`. The holder is capitalised
 name words, the connectors `and`, `&`, `the`, `of`, `its`, `affiliates`,
 `contributors` and `authors` (with name particles such as `van` and `de`), an
-`<e-mail>` or URL, and a period only after an initial or a company abbreviation
-(`Inc.`, `Ltd.`, `Corp.`, `LLC.`…). Any other word, a second sentence, or a `;`
+`<e-mail>` or URL, and a period only after an initial (`J. R. R. Tolkien`) or a
+company abbreviation (`Inc.`, `Ltd.`, `Corp.`, `LLC.`…). A company abbreviation
+may be followed only by a connector, a contact or the end of the line. A
+capitalised phrase with no punctuation cannot be told from a name and is read as
+one. Any other word, a second sentence, or a `;`
 keeps the line in the text, so it fails the match: `Copyright 2020 Foo. Resale
 prohibited.` is `unrecognised`, wherever in the file it sits. An `All rights
 reserved` line and a leading title line are also set aside. List markers are dropped, and the rest

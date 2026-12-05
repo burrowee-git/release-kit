@@ -17,7 +17,7 @@ var (
 	reservedOnly    = regexp.MustCompile(`(?i)^all rights reserved\.?$`)
 	restrictionRe   = regexp.MustCompile(`\b(?:prohibit\w*|forbid\w*|restrict\w*|except\w*|evaluation|military|resale|noncommercial|non commercial|not for|may not|must not|only for|internal use|no(?: [a-z0-9]+){0,3} use)\b`)
 	sentenceBreakRe = regexp.MustCompile(`[.;!?](?:\s+|$)`)
-	shortRefusedRe  = regexp.MustCompile(`\b(?:gpl|agpl|lgpl|sspl|busl|gnu)(?:v?\d+)?\b`)
+	shortRefusedRe  = regexp.MustCompile(`\b(?:gpl|agpl|lgpl|sspl|busl|gnu)(?:v|v?\d+)?\b`)
 )
 
 var holderAbbreviations = []string{"inc", "ltd", "co", "corp", "llc", "gmbh", "ag", "sa", "s.a", "bv", "b.v", "nv", "n.v", "jr", "sr", "st", "pty", "plc", "l.l.c", "ab", "oy", "srl", "kg", "al"}

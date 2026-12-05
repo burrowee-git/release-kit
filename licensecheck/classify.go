@@ -24,7 +24,7 @@ var rulable = []string{"MPL-2.0", Unrecognised, NoLicense}
 var templates embed.FS
 
 var (
-	copyrightRe  = regexp.MustCompile(`(?i)^\s*(copyright\s*(\(c\)|©|\d)|\(c\)|©)`)
+	copyrightRe  = regexp.MustCompile(`(?i)^\s*(copyright\s*(\(c\)|©|\d)|(\(c\)|©)\s*\d)`)
 	reservedRe   = regexp.MustCompile(`(?i)^\s*all rights reserved\.?\s*$`)
 	listMarkerRe = regexp.MustCompile(`^\s*(?:\d+\.|\([a-z0-9]+\)|[*\-•])\s+`)
 	nonWordRe    = regexp.MustCompile(`[^a-z0-9]+`)

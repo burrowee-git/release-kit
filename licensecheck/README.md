@@ -50,10 +50,12 @@ for the notices only when every check below passes. A line that fails any check
 stays in the text, so the template match fails and the license is `unrecognised`,
 wherever in the file the line sits.
 
-1. **Sentences.** The line is split into sentences at `. ` and `; `, but not after
+1. **Sentences.** The line is split into sentences at `.`, `;`, `!` or `?` followed by
+   a space or the end of the line, but a `.` does not split after
    an initial (`J.`) or a company abbreviation (`Inc.`, `Ltd.`, `Corp.`…). Every
    sentence must be a notice or `All rights reserved`. `Copyright 2020 Foo.
-   Resale prohibited.` fails. `Copyright (c) 2009, The Go Authors. Extensions
+   Resale prohibited.` and `Copyright 2020 Foo! Use is permitted on Tuesdays.`
+   fail. `Copyright (c) 2009, The Go Authors. Extensions
    copyright (c) 2011, Miek Gieben.` passes.
 2. **Notice shape.** A notice sentence is one optional capitalised leading word
    (`Extensions`, `Portions`), then a marker (`Copyright`, `Copyright (c)`,
@@ -66,7 +68,9 @@ wherever in the file the line sits.
    stays in the text. A body line led by `copyright` (`copyright notice, this
    list of conditions…`, `copyright holders…`) also stays in the text.
 3. **Restrictions.** A line that passes the shape still stays in the text when it
-   holds, in any case and as a phrase, a refused-family name or one of: `prohibit…`,
+   holds, in any case and as a phrase, a refused-family name, a refused license's
+   short name as a whole word (`GPL`, `AGPL`, `LGPL`, `SSPL`, `GNU`,
+   `Commons Clause`; a holder such as `GPLabs` is not one), or one of: `prohibit…`,
    `forbid…`, `restrict…`, `except…`, `evaluation`, `military`, `resale`,
    `non-commercial`, `noncommercial`, `not for`, `may not`, `must not`,
    `only for`, `internal use`, or `no … use` (up to three words between).

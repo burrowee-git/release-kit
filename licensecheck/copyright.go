@@ -16,7 +16,8 @@ var (
 	reservedEnd     = regexp.MustCompile(`(?i)[\s.,;]*all rights reserved\.?$`)
 	reservedOnly    = regexp.MustCompile(`(?i)^all rights reserved\.?$`)
 	restrictionRe   = regexp.MustCompile(`\b(?:prohibit\w*|forbid\w*|restrict\w*|except\w*|evaluation|military|resale|noncommercial|non commercial|not for|may not|must not|only for|internal use|no(?: [a-z0-9]+){0,3} use)\b`)
-	sentenceBreakRe = regexp.MustCompile(`[.;]\s+`)
+	sentenceBreakRe = regexp.MustCompile(`[.;!?](?:\s+|$)`)
+	shortRefusedRe  = regexp.MustCompile(`\b(?:gpl|agpl|lgpl|sspl|gnu)\b`)
 )
 
 var holderAbbreviations = []string{"inc", "ltd", "co", "corp", "llc", "gmbh", "ag", "sa", "s.a", "bv", "b.v", "nv", "n.v", "jr", "sr", "st", "pty", "plc", "l.l.c", "ab", "oy", "srl", "kg", "al"}
@@ -55,7 +56,7 @@ func hasRestriction(s string) bool {
 			return true
 		}
 	}
-	return restrictionRe.MatchString(words)
+	return restrictionRe.MatchString(words) || shortRefusedRe.MatchString(words)
 }
 
 func splitSentences(s string) []string {
@@ -68,7 +69,10 @@ func splitSentences(s string) []string {
 		out = append(out, strings.TrimSpace(s[start:loc[0]+1]))
 		start = loc[1]
 	}
-	return append(out, strings.TrimSpace(s[start:]))
+	if rest := strings.TrimSpace(s[start:]); rest != "" {
+		out = append(out, rest)
+	}
+	return out
 }
 
 func endsWithAbbreviation(s string) bool {

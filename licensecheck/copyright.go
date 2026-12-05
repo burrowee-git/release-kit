@@ -35,26 +35,28 @@ func plainCopyright(line string) bool {
 			continue
 		}
 		word := strings.TrimSuffix(strings.TrimRight(tok, ","), ".")
-		endsSentence := strings.HasSuffix(strings.TrimRight(tok, ","), ".") && i < len(tokens)-1
-		if endsSentence && !isAbbreviation(word) {
+		if !isHolderWord(word) || strings.ContainsAny(word, ";:!?") {
 			return false
 		}
-		if !isHolderWord(word) || strings.ContainsAny(word, ";:!?") {
+		if strings.HasSuffix(strings.TrimRight(tok, ","), ".") && i < len(tokens)-1 && !periodMayContinue(word, tokens[i+1]) {
 			return false
 		}
 	}
 	return true
 }
 
-func isContact(tok string) bool {
-	return strings.HasPrefix(tok, "<") || strings.HasPrefix(tok, "(http") || strings.HasPrefix(tok, "http")
-}
-
-func isAbbreviation(word string) bool {
+func periodMayContinue(word, next string) bool {
 	if utf8.RuneCountInString(word) == 1 {
 		return true
 	}
-	return slices.Contains(holderAbbreviations, strings.ToLower(word))
+	if !slices.Contains(holderAbbreviations, strings.ToLower(word)) {
+		return false
+	}
+	return isContact(next) || slices.Contains(holderConnectors, next)
+}
+
+func isContact(tok string) bool {
+	return strings.HasPrefix(tok, "<") || strings.HasPrefix(tok, "(http") || strings.HasPrefix(tok, "http")
 }
 
 func isHolderWord(word string) bool {

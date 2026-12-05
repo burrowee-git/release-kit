@@ -73,14 +73,15 @@ func TestLockfileWorkspaceFileAndLinkEntries(t *testing.T) {
 		got[m.Path+"@"+m.Version] = m.Dir
 		names = append(names, m.Path+"@"+m.Version)
 	}
-	want := []string{"@acme/lib-core@", "@acme/lib-core@1.0.0", "@s/b@2.0.0", "a@1.1.0", "ui@0.4.0", "vendor/local-tool@0.0.1"}
+	want := []string{"@acme/lib-core@1.0.0", "@s/b@2.0.0", "a@1.1.0", "ext@", "ui@0.4.0", "vendor/local-tool@0.0.1"}
 	slices.Sort(names)
 	if !slices.Equal(names, want) {
 		t.Fatalf("packages = %q, want %q", names, want)
 	}
 	root := filepath.Join("testdata", "lock-workspace")
 	for key, dir := range map[string]string{
-		"@acme/lib-core@":         filepath.Join(root, "packages", "lib-core"),
+		"@acme/lib-core@1.0.0":    filepath.Join(root, "packages", "lib-core"),
+		"ext@":                    filepath.Join("testdata", "outside", "ext"),
 		"@s/b@2.0.0":              filepath.Join(root, "node_modules", "a", "node_modules", "@s", "b"),
 		"ui@0.4.0":                filepath.Join(root, "apps", "ui"),
 		"vendor/local-tool@0.0.1": filepath.Join(root, "vendor", "local-tool"),

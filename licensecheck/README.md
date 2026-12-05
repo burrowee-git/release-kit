@@ -22,7 +22,7 @@ os.WriteFile(filepath.Join(kit, "THIRD_PARTY_NOTICES"), []byte(r.Notices), 0o644
 |---|---|
 | `Module{Path, Version, Dir}` | one dependency; `Dir` is where its license files are read |
 | `ReadBinary(bin, modCache)` | `Dir` = `<modCache>/<escaped path>@<escaped version>` (the `go env GOMODCACHE` layout, `!` before upper case). A `replace` to a version uses the replacement's path and version; a `replace` to a filesystem path (`/…`, `./…`, `../…`, which buildinfo reports as version `(devel)`) has no `Dir` and an empty `Version`, so it fails closed as `no-license` |
-| `ReadLockfile(path)` | every `packages` entry except the root and `"dev": true`; `Dir` = `<lockfile dir>/<key>` (a `link` entry: `<lockfile dir>/<resolved>`). The name is the path after the last `node_modules` segment (`@scope/name` kept whole); a workspace or `file:` key with no `node_modules` segment takes the entry's `name`, else the key itself. A v1 lockfile, with no `packages` map, is an error. `devOptional` packages are kept: fail closed |
+| `ReadLockfile(path)` | every `packages` entry except the root and `"dev": true`; `Dir` = `<lockfile dir>/<key>` (a `link` entry whose `resolved` is itself a `packages` key is skipped, since that entry is scanned; any other `link`: `<lockfile dir>/<resolved>`, with no version). The name is the path after the last `node_modules` segment (`@scope/name` kept whole); a workspace or `file:` key with no `node_modules` segment takes the entry's `name`, else the key itself. A v1 lockfile, with no `packages` map, is an error. `devOptional` packages are kept: fail closed |
 | `Scan(mods, policy) Report` | `Report{Findings []Finding, Notices string}`; zero modules is a `no-modules` finding |
 | `Report.Err()` | nil when no findings, else one error naming every finding |
 | `Finding{Module, Version, License, Rule}` | `Error()` is `<module>@<version>: license <license>: <rule>` |
@@ -45,16 +45,24 @@ os.WriteFile(filepath.Join(kit, "THIRD_PARTY_NOTICES"), []byte(r.Notices), 0o644
 **Classification is by text, not by a declared field.** Files whose names begin
 `LICENSE`, `LICENCE`, `COPYING` or `UNLICENSE` are read; `NOTICE*` files go into the
 notices. The refused-family and non-commercial checks read the whole text,
-copyright lines included. For the template match, a plain copyright statement
-(`Copyright <year|(c)|©>…` or `(c) <year>…` holding no license-term word such as
-`licensed`, `use`, `terms`, `GPL` or `not`), an `All rights reserved` line and a
-leading title line are set aside; a copyright line that does hold such a word
-stays in the text, so it fails the match. List markers are dropped, and the rest
+copyright lines included. For the template match, a line is set aside only when
+the **whole line** is a plain copyright notice: a marker (`Copyright`, `Copyright
+(c)`, `(c)` or `©`) with years (`2020`, `2012-2020`, `2015-present`, `2016, 2018`),
+then a holder, then optionally `All rights reserved`. The holder is capitalised
+name words, the connectors `and`, `&`, `the`, `of`, `its`, `affiliates`,
+`contributors` and `authors` (with name particles such as `van` and `de`), an
+`<e-mail>` or URL, and a period only after an initial or a company abbreviation
+(`Inc.`, `Ltd.`, `Corp.`, `LLC.`…). Any other word, a second sentence, or a `;`
+keeps the line in the text, so it fails the match: `Copyright 2020 Foo. Resale
+prohibited.` is `unrecognised`, wherever in the file it sits. An `All rights
+reserved` line and a leading title line are also set aside. List markers are dropped, and the rest
 is compared word for word with the canonical text in `templates/`. A holder's
 name may vary only where the template has `<<>>`. An added, removed or changed
 word anywhere else makes the text `unrecognised`. An Apache-2.0 text may end with
 the standard appendix (`templates/Apache-2.0.tail.txt`), matched word for word too,
-so nothing may follow or alter it. **Every** license file of a
+so nothing may follow or alter it. Its `Copyright [yyyy] [name of copyright owner]`
+placeholder may be left as is or filled with a plain notice. A template line
+prefixed `?? ` is optional in this way. **Every** license file of a
 module must pass. A refused one wins over any other finding.
 
 ## Policy file

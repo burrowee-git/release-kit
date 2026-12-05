@@ -54,10 +54,24 @@ type lockfile struct {
 }
 
 type lockPackage struct {
+	Name     string `json:"name"`
 	Version  string `json:"version"`
 	Dev      bool   `json:"dev"`
 	Link     bool   `json:"link"`
 	Resolved string `json:"resolved"`
+}
+
+func packageName(key, declared string) string {
+	segs := strings.Split(key, "/")
+	for j := len(segs) - 1; j >= 0; j-- {
+		if segs[j] == "node_modules" {
+			return strings.Join(segs[j+1:], "/")
+		}
+	}
+	if declared != "" {
+		return declared
+	}
+	return key
 }
 
 func ReadLockfile(path string) ([]Module, error) {
@@ -79,7 +93,7 @@ func ReadLockfile(path string) ([]Module, error) {
 		if key == "" || pkg.Dev {
 			continue
 		}
-		name := key[strings.LastIndex(key, "node_modules/")+len("node_modules/"):]
+		name := packageName(key, pkg.Name)
 		dir := filepath.Join(root, filepath.FromSlash(key))
 		if pkg.Link {
 			dir = filepath.Join(root, filepath.FromSlash(pkg.Resolved))

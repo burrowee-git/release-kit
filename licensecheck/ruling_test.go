@@ -62,11 +62,11 @@ func TestRestrictionProbesFromEveryRoundStayFindings(t *testing.T) {
 func TestEverySentenceOfANoticeLineNeedsAMarker(t *testing.T) {
 	for line, want := range map[string]string{
 		"Copyright (c) 2009, The Go Authors. Extensions copyright (c) 2011, Miek Gieben.": "MIT",
-		"Portions Copyright (C) 2001 Bar Ltd. Copyright 2002 Baz":                          "MIT",
-		"Copyright (c) Microsoft Corporation. All rights reserved.":                        "MIT",
-		"Copyright 2002 Baz. Evaluation build":                                             Unrecognised,
-		"Copyright 2002 Baz; see below":                                                    Unrecognised,
-		"Copyright 2002 Baz. Extensions by Qux.":                                           Unrecognised,
+		"Portions Copyright (C) 2001 Bar Ltd. Copyright 2002 Baz":                         "MIT",
+		"Copyright (c) Microsoft Corporation. All rights reserved.":                       "MIT",
+		"Copyright 2002 Baz. Evaluation build":                                            Unrecognised,
+		"Copyright 2002 Baz; see below":                                                   Unrecognised,
+		"Copyright 2002 Baz. Extensions by Qux.":                                          Unrecognised,
 	} {
 		if got := Classify(line + "\n\n" + mitBody(t)); got != want {
 			t.Errorf("Classify(%q + MIT) = %q, want %q", line, got, want)

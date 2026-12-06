@@ -13,17 +13,20 @@ mods, err := licensecheck.ReadBinary(binPath, goModCache)    // debug/buildinfo 
 web, err := licensecheck.ReadLockfile("web/package-lock.json") // npm v2/v3, production packages only
 pol, err := licensecheck.LoadPolicy("license-policy.txt")      // or ParsePolicy(io.Reader)
 
-r := licensecheck.Scan(append(mods, web...), pol)              // dedups by path@version, sorts
+std, err := licensecheck.ReadGoStd(binPath, goroot)           // the Go standard library, as module std
+
+r := licensecheck.Scan(append(append(mods, web...), std), pol) // dedups by path@version, sorts
 if err := r.Err(); err != nil { /* stop the cut */ }
 os.WriteFile(filepath.Join(kit, "THIRD_PARTY_NOTICES"), []byte(r.Notices), 0o644)
 ```
 
 | Name | Meaning |
 |---|---|
-| `Module{Path, Version, Dir}` | one dependency; `Dir` is where its license files are read |
-| `ReadBinary(bin, modCache)` | `Dir` = `<modCache>/<escaped path>@<escaped version>` (the `go env GOMODCACHE` layout, `!` before upper case). A `replace` to a version uses the replacement's path and version; a `replace` to a filesystem path (`/…`, `./…`, `../…`, which buildinfo reports as version `(devel)`) has no `Dir` and an empty `Version`, so it fails closed as `no-license` |
+| `Module{Path, Version, Dir, Replacement}` | one dependency; `Dir` is where its license files are read; `Replacement` is the module path a `replace` points it at (empty when there is no versioned `replace`) |
+| `ReadBinary(bin, modCache)` | `Dir` = `<modCache>/<escaped path>@<escaped version>` (the `go env GOMODCACHE` layout, `!` before upper case). A `replace` to a version keeps the required `Path`, and takes the replacement's version, `Dir` and path (as `Replacement`); a `replace` to a filesystem path (`/…`, `./…`, `../…`, which buildinfo reports as version `(devel)`) has no `Dir` and an empty `Version`, so it fails closed as `no-license` |
 | `ReadLockfile(path)` | every `packages` entry except the root and `"dev": true`; `Dir` = `<lockfile dir>/<key>` (a `link` entry whose `resolved` is itself a `packages` key is skipped, since that entry is scanned; any other `link`: `<lockfile dir>/<resolved>`, with no version). The name is the path after the last `node_modules` segment (`@scope/name` kept whole); a workspace or `file:` key with no `node_modules` segment takes the entry's `name`, else the key itself. A v1 lockfile, with no `packages` map, is an error. `devOptional` packages are kept: fail closed |
-| `Scan(mods, policy) Report` | `Report{Findings []Finding, Notices string}`; zero modules is a `no-modules` finding |
+| `ReadGoStd(bin, goroot)` | `Module{Path: "std", Version: <the binary's Go version>, Dir: goroot}` (`GoStd` is `"std"`). Scanned like any module, so `$GOROOT/LICENSE` is judged (BSD-3-Clause) and the Go standard library gets its own notices entry. An empty `goroot` is an error |
+| `Scan(mods, policy) Report` | `Report{Findings []Finding, Notices string}`; zero modules is a `no-modules` finding; a first-party module (see the policy file) is skipped: no finding and no notices entry |
 | `Report.Err()` | nil when no findings, else one error naming every finding |
 | `Finding{Module, Version, License, Rule}` | `Error()` is `<module>@<version>: license <license>: <rule>` |
 | `Classify(text) string` | the license id of one license text |
@@ -44,7 +47,25 @@ os.WriteFile(filepath.Join(kit, "THIRD_PARTY_NOTICES"), []byte(r.Notices), 0o644
 
 **Classification is by text, not by a declared field.** Files whose names begin
 `LICENSE`, `LICENCE`, `COPYING` or `UNLICENSE` are read; `NOTICE*` files go into the
-notices. The refused-family and non-commercial checks read the whole text,
+notices. Before any matching, every Unicode format character (category `Cf`:
+zero-width space, joiner and non-joiner, word joiner, byte-order mark, soft
+hyphen…) is removed, so `G​PL` reads as `GPL`.
+
+**Notice files.** The set is closed: a file named `LICENSE-3RD-PARTY*` or exactly
+`LICENSE-LOGO` is a notice file, not a license. It goes into the module's notices
+under its own name and is scanned only for the refused vocabulary: the
+refused-family names, the short names of rule 3 below, `non-commercial` and
+`noncommercial`. A hit refuses the module. Any other extra file (`LICENSE-GO`,
+`LICENSE-EXTRA`, `COPYING-3RD-PARTY`…) is a license and is classified, failing
+closed.
+
+**Sectioned files.** A license file that is `unrecognised` as a whole, and is cut by
+lines of three or more dashes into two or more sections, is judged section by
+section; a `Files: <path>` line inside a section is set aside for the match. Each
+section is one license entry (`LICENSE (section 2)`), so the module passes only
+when every section is allowed.
+
+The refused-family and non-commercial checks read the whole text,
 copyright lines included. For the template match, a copyright line is set aside
 for the notices only when every check below passes. A line that fails any check
 stays in the text, so the template match fails and the license is `unrecognised`,
@@ -91,21 +112,35 @@ word anywhere else makes the text `unrecognised`. An Apache-2.0 text may end wit
 the standard appendix (`templates/Apache-2.0.tail.txt`), matched word for word too,
 so nothing may follow or alter it. Its `Copyright [yyyy] [name of copyright owner]`
 placeholder may be left as is or filled with a plain notice. A template line
-prefixed `?? ` is optional in this way. **Every** license file of a
+prefixed `?? ` is optional in this way (MIT's trailing
+`<http://www.opensource.org/licenses/mit-license.php>` line). A template named
+`<id>~<variant>.txt` is a second accepted wording of `<id>`: `ISC~openbsd` (the
+older `modify, and distribute`) and `BSD-3-Clause~authors` (`Neither the names of
+the authors nor the names of the contributors`). **Every** license file of a
 module must pass. A refused one wins over any other finding.
 
 ## Policy file
 
 The allowed and refused sets are fixed in the package. The policy file in each
-release repo holds only operator rulings, one per line:
+release repo holds the brand's first-party prefixes and the operator rulings, one per line:
 
 ```
 # license-policy.txt
+firstparty <module path prefix>
+firstparty github.com/burrowee-git/
 ruling <module> <versions> <license> <ref>
 ruling github.com/hashicorp/go-version >=v1.7.0,<v2.0.0 MPL-2.0 operator-2026-12-05-go-version
 ruling example.com/bare =v0.3.0 none operator-2026-12-06-bare
 ```
 
+- `firstparty` names one of the brand's own module-path prefixes; a trailing `/` is
+  optional. A module whose path is the prefix or sits under it on a `/` boundary
+  is exempt from the check and left out of the notices: `github.com/burrowee-git/`
+  covers `github.com/burrowee-git/core/relay`, not `github.com/burrowee-gitx/foo`.
+  A local `replace` (no version) of a first-party path is exempt; a versioned
+  `replace` to a module outside every prefix is judged as that replacement. With no
+  `firstparty` line nothing is exempt, and a third-party module with no license
+  file stays a `no-license` finding.
 - `<license>` is one of `MPL-2.0`, `unrecognised` or `none`. A ruling for an
   allowed or a refused license is a parse error.
 - `<versions>` is comma-separated constraints, all of which must hold: `>=`, `>`,

@@ -37,6 +37,12 @@ func ReadBinary(bin, modCache string) ([]Module, error) {
 	return mods, nil
 }
 
+const GoStd = "std"
+
+func ReadGoStd(bin, goroot string) (Module, error) {
+	return Module{}, nil
+}
+
 func isFilesystemPath(p string) bool {
 	return filepath.IsAbs(p) || p == "." || p == ".." || hasAnyPrefix(p, "./", "../", `.\`, `..\`)
 }

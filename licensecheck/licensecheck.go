@@ -15,9 +15,10 @@ const (
 )
 
 type Module struct {
-	Path    string
-	Version string
-	Dir     string
+	Path        string
+	Version     string
+	Dir         string
+	Replacement string
 }
 
 type Finding struct {

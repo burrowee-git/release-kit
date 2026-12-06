@@ -32,7 +32,11 @@ func ReadBinary(bin, modCache string) ([]Module, error) {
 			continue
 		}
 		dir := filepath.Join(modCache, escapeModPath(src.Path)+"@"+escapeModPath(src.Version))
-		mods = append(mods, Module{Path: d.Path, Version: src.Version, Dir: dir})
+		m := Module{Path: d.Path, Version: src.Version, Dir: dir}
+		if d.Replace != nil {
+			m.Replacement = src.Path
+		}
+		mods = append(mods, m)
 	}
 	return mods, nil
 }
@@ -40,7 +44,14 @@ func ReadBinary(bin, modCache string) ([]Module, error) {
 const GoStd = "std"
 
 func ReadGoStd(bin, goroot string) (Module, error) {
-	return Module{}, nil
+	if goroot == "" {
+		return Module{}, errors.New("licensecheck: GOROOT is empty")
+	}
+	info, err := buildinfo.ReadFile(bin)
+	if err != nil {
+		return Module{}, fmt.Errorf("licensecheck: %s: %w", bin, err)
+	}
+	return Module{Path: GoStd, Version: info.GoVersion, Dir: goroot}, nil
 }
 
 func isFilesystemPath(p string) bool {

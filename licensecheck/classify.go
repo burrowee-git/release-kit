@@ -2,11 +2,10 @@ package licensecheck
 
 import (
 	"embed"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -16,6 +15,7 @@ const (
 	wildcard     = "(?:[a-z0-9]+ ){0,12}"
 	tailSuffix   = ".tail.txt"
 	optionalLine = "?? "
+	variantMark  = "~"
 )
 
 var Allowed = []string{"MIT", "MIT-0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Apache-2.0", "0BSD", "Zlib", "CC0-1.0", "Unlicense"}
@@ -30,6 +30,8 @@ var (
 	reservedRe   = regexp.MustCompile(`(?i)^\s*all rights reserved\.?\s*$`)
 	listMarkerRe = regexp.MustCompile(`^\s*(?:\d+\.|\([a-z0-9]+\)|[*\-•])\s+`)
 	nonWordRe    = regexp.MustCompile(`[^a-z0-9]+`)
+	sectionRe    = regexp.MustCompile(`(?m)^[ \t]*-{3,}[ \t]*$`)
+	filesLineRe  = regexp.MustCompile(`(?m)^Files:[ \t]+\S.*$`)
 	matchers     = loadMatchers()
 )
 
@@ -64,7 +66,7 @@ func loadMatchers() []matcher {
 		if strings.HasSuffix(e.Name(), tailSuffix) {
 			continue
 		}
-		id := strings.TrimSuffix(e.Name(), ".txt")
+		id, _, _ := strings.Cut(strings.TrimSuffix(e.Name(), ".txt"), variantMark)
 		pattern := templatePattern("templates/" + e.Name())
 		if _, err := templates.ReadFile("templates/" + id + tailSuffix); err == nil {
 			pattern += "(?:" + templatePattern("templates/"+id+tailSuffix) + ")?"
@@ -124,7 +126,17 @@ func normalize(text string, keepCopyright bool) string {
 	return strings.Join(kept, " ")
 }
 
+func visible(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, text)
+}
+
 func Classify(text string) string {
+	text = visible(text)
 	full := normalize(text, true)
 	if full == "" {
 		return NoLicense
@@ -164,33 +176,6 @@ type licenseFile struct {
 	name string
 	text string
 	id   string
-}
-
-func readLicenseFiles(dir string) ([]licenseFile, string) {
-	entries, err := os.ReadDir(dir)
-	if err != nil || dir == "" {
-		return nil, ""
-	}
-	var files []licenseFile
-	var notice []string
-	for _, e := range entries {
-		upper := strings.ToUpper(e.Name())
-		isLicense := hasAnyPrefix(upper, "LICENSE", "LICENCE", "COPYING", "UNLICENSE")
-		if !e.Type().IsRegular() || (!isLicense && !strings.HasPrefix(upper, "NOTICE")) {
-			continue
-		}
-		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		if err != nil {
-			files = append(files, licenseFile{name: e.Name(), id: Unrecognised})
-			continue
-		}
-		if isLicense {
-			files = append(files, licenseFile{name: e.Name(), text: string(b), id: Classify(string(b))})
-		} else {
-			notice = append(notice, string(b))
-		}
-	}
-	return files, strings.Join(notice, "\n")
 }
 
 func hasAnyPrefix(s string, prefixes ...string) bool {

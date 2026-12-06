@@ -47,9 +47,12 @@ os.WriteFile(filepath.Join(kit, "THIRD_PARTY_NOTICES"), []byte(r.Notices), 0o644
 
 **Classification is by text, not by a declared field.** Files whose names begin
 `LICENSE`, `LICENCE`, `COPYING` or `UNLICENSE` are read; `NOTICE*` files go into the
-notices. Before any matching, every Unicode format character (category `Cf`:
-zero-width space, joiner and non-joiner, word joiner, byte-order mark, soft
-hyphen…) is removed, so `G​PL` reads as `GPL`.
+notices. Before any matching, every default-ignorable character is removed:
+Unicode category `Cf` (zero-width space, joiner and non-joiner, word joiner,
+byte-order mark, soft hyphen, tag characters…), the variation selectors
+(`U+FE00`–`FE0F`, `U+E0100`–`E01EF`, the Mongolian ones) and the other
+default-ignorable code points (combining grapheme joiner, Hangul fillers…). So
+`G​PL`, `G͏PL` and `GㅤPL` all read as `GPL`.
 
 **Notice files.** The set is closed: a file named `LICENSE-3RD-PARTY*` or exactly
 `LICENSE-LOGO` is a notice file, not a license. It goes into the module's notices
@@ -61,7 +64,10 @@ closed.
 
 **Sectioned files.** A license file that is `unrecognised` as a whole, and is cut by
 lines of three or more dashes into two or more sections, is judged section by
-section; a `Files: <path>` line inside a section is set aside for the match. Each
+section. A `Files:` line whose value is only a list of path patterns (`Files: gzhttp/*`,
+`Files: a/* b/c.go`: letters, digits, `_ . / * { } -`) is set aside for the match;
+any other `Files:` line (`Files: b/* not for commercial use`) stays in its section
+and so fails closed. Each
 section is one license entry (`LICENSE (section 2)`), so the module passes only
 when every section is allowed.
 
@@ -107,7 +113,11 @@ holder name. Per-module policy review at cut time is the backstop. The full line
 always goes into `THIRD_PARTY_NOTICES`. An `All rights reserved` line and a
 leading title line are also set aside. List markers are dropped, and the rest
 is compared word for word with the canonical text in `templates/`. A holder's
-name may vary only where the template has `<<>>`. An added, removed or changed
+name may vary only where the template has `<<>>` (up to 12 words), and a match is
+refused when any `<<>>` span holds rule 3's restriction vocabulary or a refused
+license's short name (`THE AUTHOR, NOT FOR RESALE,` or `the GPLv3 project`). The
+`non-commercial` check runs before any template, so `noncommercial` anywhere in a
+text means `Non-Commercial`. An added, removed or changed
 word anywhere else makes the text `unrecognised`. An Apache-2.0 text may end with
 the standard appendix (`templates/Apache-2.0.tail.txt`), matched word for word too,
 so nothing may follow or alter it. Its `Copyright [yyyy] [name of copyright owner]`

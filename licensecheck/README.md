@@ -65,7 +65,8 @@ closed.
 **Sectioned files.** A license file that is `unrecognised` as a whole, and is cut by
 lines of three or more dashes into two or more sections, is judged section by
 section. A `Files:` line whose value is only a list of path patterns (`Files: gzhttp/*`,
-`Files: a/* b/c.go`: letters, digits, `_ . / * { } -`) is set aside for the match;
+`Files: a/* b/c.go`: tokens of letters, digits and `_ . / * { } -`, each holding a `/`
+or a `*`) is set aside for the match;
 any other `Files:` line (`Files: b/* not for commercial use`) stays in its section
 and so fails closed. Each
 section is one license entry (`LICENSE (section 2)`), so the module passes only
@@ -117,7 +118,8 @@ name may vary only where the template has `<<>>` (up to 12 words), and a match i
 refused when any `<<>>` span holds rule 3's restriction vocabulary or a refused
 license's short name (`THE AUTHOR, NOT FOR RESALE,` or `the GPLv3 project`). The
 `non-commercial` check runs before any template, so `noncommercial` anywhere in a
-text means `Non-Commercial`. An added, removed or changed
+text means `Non-Commercial`; the one exception is the Unlicense's grant phrase
+`commercial or non-commercial`, which is not a restriction. An added, removed or changed
 word anywhere else makes the text `unrecognised`. An Apache-2.0 text may end with
 the standard appendix (`templates/Apache-2.0.tail.txt`), matched word for word too,
 so nothing may follow or alter it. Its `Copyright [yyyy] [name of copyright owner]`

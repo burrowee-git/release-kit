@@ -31,7 +31,7 @@ var (
 	listMarkerRe = regexp.MustCompile(`^\s*(?:\d+\.|\([a-z0-9]+\)|[*\-•])\s+`)
 	nonWordRe    = regexp.MustCompile(`[^a-z0-9]+`)
 	sectionRe    = regexp.MustCompile(`(?m)^[ \t]*-{3,}[ \t]*$`)
-	filesLineRe  = regexp.MustCompile(`(?m)^Files:(?:[ \t]+[\w./*{}\-]+)+[ \t]*$`)
+	filesLineRe  = regexp.MustCompile(`(?m)^Files:(?:[ \t]+[\w.{}\-]*[/*][\w./*{}\-]*)+[ \t]*$`)
 	matchers     = loadMatchers()
 )
 
@@ -150,7 +150,7 @@ func Classify(text string) string {
 			return f.id
 		}
 	}
-	if strings.Contains(full, "non commercial") || strings.Contains(full, "noncommercial") {
+	if nonCommercial(full) {
 		return "Non-Commercial"
 	}
 	for _, m := range matchers {
@@ -159,6 +159,11 @@ func Classify(text string) string {
 		}
 	}
 	return Unrecognised
+}
+
+func nonCommercial(full string) bool {
+	full = strings.ReplaceAll(full, "commercial or non commercial", "")
+	return strings.Contains(full, "non commercial") || strings.Contains(full, "noncommercial")
 }
 
 func cleanSlots(slots []string) bool {

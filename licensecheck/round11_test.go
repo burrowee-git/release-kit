@@ -37,6 +37,21 @@ func TestAFilesLineThatIsNotAPathListStaysInItsSection(t *testing.T) {
 	}
 }
 
+func TestTheUnlicenseGrantIsNotANonCommercialRestriction(t *testing.T) {
+	body, err := templates.ReadFile("templates/Unlicense.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := Classify(string(body)); got != "Unlicense" {
+		t.Errorf("Classify(Unlicense) = %q, want Unlicense", got)
+	}
+	for _, extra := range []string{"\nFor noncommercial use only.\n", "\nNon-commercial use only.\n"} {
+		if got := Classify(string(body) + extra); got != "Non-Commercial" {
+			t.Errorf("Unlicense + %q: Classify = %q, want Non-Commercial", extra, got)
+		}
+	}
+}
+
 func TestRestrictionWordsInAHolderSlotAreRefused(t *testing.T) {
 	isc := realText(t, "coder-websocket/LICENSE.txt")
 	bsd := realText(t, "mathutil/LICENSE")

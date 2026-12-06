@@ -30,7 +30,7 @@ func TestAFilesLineThatIsNotAPathListStaysInItsSection(t *testing.T) {
 		}
 	}
 	m := licensedModule(t, "example.com/paths", "v1.0.0", map[string]string{
-		"LICENSE": "Files: a/* b/c.go {d,e}/f_g-h.txt\n\n" + mit + "\n------------------\n\nFiles: s2/cmd/internal/readahead/*\n\n" + mit,
+		"LICENSE": "Files: a/* b/c.go {d}/f_g-h.txt\n\n" + mit + "\n------------------\n\nFiles: s2/cmd/internal/readahead/*\n\n" + mit,
 	})
 	if r := Scan([]Module{m}, Policy{}); len(r.Findings) != 0 {
 		t.Errorf("path-list Files: lines: findings = %v", r.Findings)

@@ -31,7 +31,7 @@ var (
 	listMarkerRe = regexp.MustCompile(`^\s*(?:\d+\.|\([a-z0-9]+\)|[*\-•])\s+`)
 	nonWordRe    = regexp.MustCompile(`[^a-z0-9]+`)
 	sectionRe    = regexp.MustCompile(`(?m)^[ \t]*-{3,}[ \t]*$`)
-	filesLineRe  = regexp.MustCompile(`(?m)^Files:[ \t]+\S.*$`)
+	filesLineRe  = regexp.MustCompile(`(?m)^Files:(?:[ \t]+[\w./*{}\-]+)+[ \t]*$`)
 	matchers     = loadMatchers()
 )
 

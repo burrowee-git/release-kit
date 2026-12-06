@@ -155,6 +155,7 @@ func TestANoticeFileWithRefusedVocabularyRefusesItsModule(t *testing.T) {
 		{"LICENSE-3RD-PARTY.md", "## foo\n\nLicensed under GPLv2.\n", "GPL"},
 		{"LICENSE-3RD-PARTY", "## foo\n\nFor non-commercial use only.\n", "Non-Commercial"},
 		{"LICENSE-LOGO", "Logo under A\u200bGPL-3.0\n", "AGPL"},
+		{"LICENSE-3RD-PARTY.md", "## foo\n\nLicensed under G\u034fPL.\n", "GPL"},
 	} {
 		m := licensedModule(t, "example.com/noticed", "v1.0.0", map[string]string{"LICENSE": readFixture(t, "MIT"), c.name: c.body})
 		f, ok := findingFor(Scan([]Module{m}, Policy{}), "example.com/noticed")
@@ -174,7 +175,8 @@ func TestAnyOtherExtraFileIsStillALicense(t *testing.T) {
 }
 
 func TestInvisibleCharactersCannotHideARefusedName(t *testing.T) {
-	for _, name := range []string{"G\u200bPL", "GP\u00adL", "A\u200dGPL", "\ufeffGPL", "GPL\u2060v3", "L\u200cGPL"} {
+	for _, name := range []string{"G\u200bPL", "GP\u00adL", "A\u200dGPL", "\ufeffGPL", "GPL\u2060v3", "L\u200cGPL",
+		"G\u034fPL", "G\ufe0fPL", "G\U000E0100PL", "G\u3164PL", "G\u115fPL", "G\u180bPL"} {
 		line := "Copyright 2020 Foo, " + name
 		for _, got := range classifyAboveAndBelowMIT(t, line) {
 			if got == "MIT" {
@@ -226,7 +228,11 @@ func TestGoStandardLibraryGetsANoticeEntry(t *testing.T) {
 }
 
 func TestGoStandardLibraryNeedsAGoroot(t *testing.T) {
-	if _, err := ReadGoStd("unused", ""); err == nil {
-		t.Error("ReadGoStd with an empty GOROOT returned no error")
+	bin, _ := buildFixtureBinary(t, []fixtureModule{
+		{path: "example.com/dep", version: "v1.0.0", files: map[string]string{"LICENSE": readFixture(t, "MIT")}},
+	})
+	_, err := ReadGoStd(bin, "")
+	if err == nil || !strings.Contains(err.Error(), "GOROOT") {
+		t.Errorf("ReadGoStd(real binary, \"\") error = %v, want one naming GOROOT", err)
 	}
 }

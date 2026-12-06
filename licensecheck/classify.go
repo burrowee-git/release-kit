@@ -12,7 +12,7 @@ const (
 	NoLicense    = "none"
 	Unrecognised = "unrecognised"
 	noCopyright  = "(no copyright line in the license or NOTICE)"
-	wildcard     = "(?:[a-z0-9]+ ){0,12}"
+	wildcard     = "((?:[a-z0-9]+ ){0,12})"
 	tailSuffix   = ".tail.txt"
 	optionalLine = "?? "
 	variantMark  = "~"
@@ -150,15 +150,24 @@ func Classify(text string) string {
 			return f.id
 		}
 	}
-	for _, m := range matchers {
-		if m.re.MatchString(norm + " ") {
-			return m.id
-		}
-	}
 	if strings.Contains(full, "non commercial") || strings.Contains(full, "noncommercial") {
 		return "Non-Commercial"
 	}
+	for _, m := range matchers {
+		if slots := m.re.FindStringSubmatch(norm + " "); slots != nil && cleanSlots(slots[1:]) {
+			return m.id
+		}
+	}
 	return Unrecognised
+}
+
+func cleanSlots(slots []string) bool {
+	for _, s := range slots {
+		if hasRestriction(s) {
+			return false
+		}
+	}
+	return true
 }
 
 func copyrightLine(license, notice string) string {

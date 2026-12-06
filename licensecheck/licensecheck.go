@@ -63,6 +63,9 @@ func Scan(mods []Module, p Policy) Report {
 	var r Report
 	var all []judged
 	for _, m := range unique(mods) {
+		if p.firstParty(m) {
+			continue
+		}
 		j := judge(m, p)
 		if j.finding != nil {
 			r.Findings = append(r.Findings, *j.finding)

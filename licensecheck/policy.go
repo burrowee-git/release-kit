@@ -18,7 +18,8 @@ type Ruling struct {
 }
 
 type Policy struct {
-	Rulings []Ruling
+	Rulings    []Ruling
+	FirstParty []string
 }
 
 type constraint struct {
@@ -43,16 +44,41 @@ func ParsePolicy(r io.Reader) (Policy, error) {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		ru, err := parseRuling(line)
-		if err != nil {
+		if err := p.addLine(line); err != nil {
 			return Policy{}, fmt.Errorf("licensecheck: policy line %d: %w", n, err)
 		}
-		p.Rulings = append(p.Rulings, ru)
 	}
 	if err := sc.Err(); err != nil {
 		return Policy{}, fmt.Errorf("licensecheck: policy: %w", err)
 	}
 	return p, nil
+}
+
+func (p *Policy) addLine(line string) error {
+	f := strings.Fields(line)
+	if f[0] != "firstparty" {
+		ru, err := parseRuling(line)
+		p.Rulings = append(p.Rulings, ru)
+		return err
+	}
+	if len(f) != 2 || strings.Trim(f[1], "/") == "" {
+		return fmt.Errorf("want \"firstparty <module path prefix>\", got %q", line)
+	}
+	p.FirstParty = append(p.FirstParty, strings.TrimRight(f[1], "/"))
+	return nil
+}
+
+func (p Policy) firstParty(m Module) bool {
+	return p.underPrefix(m.Path) && (m.Replacement == "" || p.underPrefix(m.Replacement))
+}
+
+func (p Policy) underPrefix(path string) bool {
+	for _, prefix := range p.FirstParty {
+		if path == prefix || strings.HasPrefix(path, prefix+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func parseRuling(line string) (Ruling, error) {

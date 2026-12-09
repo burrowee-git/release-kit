@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-toolchain=go1.26.11
+toolchain=go1.27.5
 product=burrowee-release-kit
 CI_MACHINE=${BURROWEE_CI_HOST:-${CI_MACHINE:-masdetta-ci}}
 host=$CI_MACHINE

@@ -87,6 +87,12 @@ test)
 			echo "leak-pid $(sh -c 'echo $PPID')" >>"$SHIM_LOG"
 			watch_test
 		) &
+		waited=0
+		until grep -q '^leak-pid [0-9][0-9]*$' "$SHIM_LOG" 2>/dev/null || [ "$waited" -ge 50 ]; do
+			sleep 0.1
+			waited=$((waited + 1))
+		done
+		grep -q '^leak-pid [0-9][0-9]*$' "$SHIM_LOG" 2>/dev/null || echo leak-pid-never-recorded >>"$SHIM_LOG"
 		echo '{"Action":"pass","Package":"example.invalid/leaky","Test":"TestLeaks"}'
 		exit "$FAKE_LEAK_EXIT"
 	fi

@@ -24,7 +24,7 @@ See [`DEVELOPMENT.md`](https://github.com/burrowee-git/resources/blob/main/docs/
 for the standard this code is written and reviewed against: think before coding,
 simplicity first, surgical changes, verify before declaring done
 (`ci/run-tests.sh` must stay green — 59 tests + 1 example / 9 packages; the designed
-skips are `TestRunTestsProductEqualsTheRegistryProduct`, which skips wherever `ci-lock` or
+skips are `TestRunTestsProductEqualsTheRegistryProduct`, which skips wherever `helmee` or
 `CODING_ROOT` is absent (the dev box, masdetta-ci), and `TestSignVerifyRoundtrip`, which
 skips where `minisign` is absent).
 
@@ -34,19 +34,17 @@ skips where `minisign` is absent).
 It bundles the committed ref (default the current branch; uncommitted work is not
 tested), clones it under `$HOME/ci-runs` on masdetta-ci, and runs `go test -count=1`
 there with go1.27.5 from the module cache (`GOWORK=off`, `GOPROXY=off`) under
-`ci-lock run burrowee-release-kit` — the product lock, taken exclusively, plus a shared
+`helmee ci lock burrowee-release-kit --box <host>` (taken on this Mac, ssh inside) — the product lock, taken exclusively, plus a shared
 hold on the `burrowee` brand lock, so release-kit runs beside the other Burrowee products
 (`product=` in the runner is a constant; `TestRunTestsProductEqualsTheRegistryProduct`
-checks it against `ci-lock products --path` where `ci-lock` and `CODING_ROOT` are present,
+checks it against `helmee ci lock products --path` where `helmee` and `CODING_ROOT` are present,
 and skips elsewhere). A lock not acquired exits 75; a lock not provisioned on the machine
-(`ci-lock` exit 2: not provisioned, or usage) exits 3 naming `ci-lock install`
-(operator). Each run's artifacts
+(`helmee ci lock` exit 2: not provisioned, or usage) exits 3 naming `helmee ci lock install --box <machine>` (the operator's one-time sudo step). Each run's artifacts
 land in a new `.ci-out/<short sha>.XXXXXX/` (gitignored; the path is printed), so
 concurrent runs of one sha never share one. On the machine, `go test` runs in its own
-process group, whose id is kept in the run's `pgid` file. An interrupt (Ctrl-C) first
-kills the local ssh. It then sends that group TERM over one ssh and waits up to 10 s
-for the group to exit. Only then does it remove the run's workdir, and `ci-lock`
-releases the lock when its child ends. After `go test` returns, pass or fail, the runner
+process group. An interrupt (Ctrl-C) ends the Mac-side `helmee ci lock`, which stops the remote process
+group and every process carrying the run's `CI_RUN_ID`, then releases the lock; the runner then
+removes the run's workdir. After `go test` returns, pass or fail, the runner
 TERMs the recorded suite group and, if it has not exited within 10 s, KILLs it, so a
 leaked child cannot hold the CI lock. An interrupted run's group gets TERM only.
 `go test`'s scratch (`TMPDIR` and `GOTMPDIR`) is a fresh `mktemp -d /tmp/ci.XXXXXX` per
@@ -68,13 +66,13 @@ GOWORK=off GOOS=linux go vet ./...
 GOWORK=off GOOS=linux go build ./...
 ci/run-tests.sh --json ./...
 ~/.agents/scripts/comment-lint.sh --check .
-test "$(ci-lock products --path .)" = "$(sed -n 's/^product=//p' ci/run-tests.sh)"   # workstation
+test "$(helmee ci lock products --path .)" = "$(sed -n 's/^product=//p' ci/run-tests.sh)"   # workstation
 ```
 
 The last line is the product check, a shell comparison on the workstation (no `go test`
-runs there): the runner's `product=` constant must equal what `ci-lock products --path`
+runs there): the runner's `product=` constant must equal what `helmee ci lock products --path`
 returns from the registry. `TestRunTestsProductEqualsTheRegistryProduct` makes the same
-check in the suite and stays there, but it skips wherever `ci-lock` or `CODING_ROOT` is
+check in the suite and stays there, but it skips wherever `helmee` or `CODING_ROOT` is
 absent, which is the dev box and masdetta-ci. The suite is `ci/run-tests.sh` on masdetta-ci.
 
 `comment-lint --check` must exit 0: source carries no comments except the

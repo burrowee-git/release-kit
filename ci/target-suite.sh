@@ -99,11 +99,9 @@ in_own_group() {
 	shift 2
 	(cd "$work/src" && export TMPDIR="$scratch" GOTMPDIR="$scratch" && exec setsid "$@") >"$sink" 2>"$errs" </dev/null &
 	group=$!
-	echo "$group" >"$work/pgid"
 	local status=0
 	wait "$group" || status=$?
-	reap_group "$(cat "$work/pgid" 2>/dev/null)"
-	rm -f "$work/pgid"
+	reap_group "$group"
 	group=
 	return "$status"
 }

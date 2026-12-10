@@ -39,7 +39,7 @@ func TestTargetSuiteReapsTheSuitesGroupAfterItFinishes(t *testing.T) {
 			}
 			pid := leakPID(t, log)
 			if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
-				t.Fatalf("the suite's leaked child %d outlived the run (kill -0: %v); it would hold the ci-lock fd", pid, err)
+				t.Fatalf("the suite's leaked child %d outlived the run (kill -0: %v); it would hold the lock", pid, err)
 			}
 			b, _ := os.ReadFile(log)
 			if !strings.Contains(string(b), "leak-term\n") {
@@ -104,4 +104,14 @@ func TestTargetSuiteKillsALeakThatIgnoresTerm(t *testing.T) {
 	if got, _ := os.ReadFile(filepath.Join(work, "exit")); string(got) != "3\n" {
 		t.Fatalf("recorded exit %q, want the suite's own 3", got)
 	}
+}
+
+func tracedKills(trace string) []string {
+	var kills []string
+	for _, line := range strings.Split(trace, "\n") {
+		if strings.HasPrefix(line, "+") && strings.Contains(line, "kill") {
+			kills = append(kills, line)
+		}
+	}
+	return kills
 }

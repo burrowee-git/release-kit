@@ -8,7 +8,7 @@ Brand-agnostic, secret-free Go primitives for cutting **signed, checksummed, CVE
 - **`gh.account`:** `burrowee-git`
 - **Branch model:** trunk `main` (deploy/tag origin); code on `dev`, checked out beside `main` at `code/dev`; project worktrees under `code/.worktrees/<project-id>`. Tags are the release surface — `v0.1.0` and `v0.1.1` shipped.
 - **Stack:** Go 1.25, **no third-party deps**; shells out only to `go`, `git`, `codesign`, `minisign`, `govulncheck`.
-- **Packages:** `version` · `build` · `sign` · `checksum` · `minisign` · `pack` · `vulncheck` (+ root `releasekit` doc package, `example_test.go`).
+- **Packages:** `version` · `build` · `sign` · `checksum` · `minisign` · `pack` · `vulncheck` · `licensecheck` (+ root `releasekit` doc package, `example_test.go`).
 - **Consumers:** each product's `release` repo imports these and orchestrates in its own `cmd/release/main.go`. See [`GUIDE.md`](GUIDE.md) to stand up a new one; `Example_releaseFlow` in `example_test.go` shows the compose order.
 
 ## Design constraints (do not violate)
@@ -16,6 +16,7 @@ Brand-agnostic, secret-free Go primitives for cutting **signed, checksummed, CVE
 - **Secret-free & host-free.** No credential, hostname, bucket, or notarization submission belongs here — those are the consumer's job. Signing identities are injected (`sign.Signer`), never embedded.
 - **Library, not framework.** Primitives the consumer composes; no orchestrator `main` lives here.
 - **Fail-closed CVE gate.** `vulncheck.Gate` aborts before build on a reachable known CVE, no override.
+- **Fail-closed license gate.** `licensecheck.Scan` turns a refused, unrecognised or missing license into a finding; only an operator ruling in the release repo's policy file allows an MPL, unrecognised or missing one, never a refused one. Contract: [`licensecheck/README.md`](licensecheck/README.md).
 - **Public API stability.** This is a published, imported library — treat exported signatures as contract; breaking changes need a version bump and a note in the release.
 
 ## Principles

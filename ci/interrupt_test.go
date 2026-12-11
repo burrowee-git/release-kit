@@ -25,20 +25,23 @@ watch_test() {
 }
 case "$*" in
 *mktemp*) echo "$FAKE_WORK" ;;
-*ci-lock*)
-	echo run >>"$SHIM_LOG"
-	watch_test &
-	trap 'kill $!; sleep 0.5; echo run-killed >>"$SHIM_LOG"; exit 143' TERM
-	wait
-	;;
-*pgid*)
-	for last; do :; done
-	echo stop >>"$SHIM_LOG"
-	sh -c "$last"
-	;;
 *"rm -rf"*) echo rm >>"$SHIM_LOG" ;;
 *) echo "other $*" >>"$SHIM_LOG" ;;
 esac
+`
+
+const helmeeLockShim = `#!/bin/sh
+watch_test() {
+	i=0
+	while [ "$i" -lt 150 ] && kill -0 "$TEST_PID" 2>/dev/null; do
+		sleep 0.2
+		i=$((i + 1))
+	done
+}
+echo run >>"$SHIM_LOG"
+watch_test &
+trap 'kill $!; sleep 0.5; echo run-killed >>"$SHIM_LOG"; exit 143' TERM
+wait
 `
 
 const rmShim = `#!/bin/sh
@@ -59,7 +62,7 @@ watch_test() {
 	done
 }
 case "$1" in
-version) echo "go version go1.26.11 linux/arm64" ;;
+version) echo "go version go1.27.5 linux/arm64" ;;
 test)
 	[ -z "$SCRATCH_SEEN" ] || echo "$TMPDIR" >>"$SCRATCH_SEEN"
 	if [ -n "$FAKE_SCRATCH" ]; then
@@ -84,6 +87,12 @@ test)
 			echo "leak-pid $(sh -c 'echo $PPID')" >>"$SHIM_LOG"
 			watch_test
 		) &
+		waited=0
+		until grep -q '^leak-pid [0-9][0-9]*$' "$SHIM_LOG" 2>/dev/null || [ "$waited" -ge 50 ]; do
+			sleep 0.1
+			waited=$((waited + 1))
+		done
+		grep -q '^leak-pid [0-9][0-9]*$' "$SHIM_LOG" 2>/dev/null || echo leak-pid-never-recorded >>"$SHIM_LOG"
 		echo '{"Action":"pass","Package":"example.invalid/leaky","Test":"TestLeaks"}'
 		exit "$FAKE_LEAK_EXIT"
 	fi
@@ -117,9 +126,11 @@ esac
 func writeShims(t *testing.T, shims map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
-	if _, ok := shims["ci-watch"]; !ok {
-		if err := os.WriteFile(filepath.Join(dir, "ci-watch"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-			t.Fatal(err)
+	for _, name := range []string{"ci-watch", "helmee"} {
+		if _, ok := shims[name]; !ok {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	for name, body := range shims {
@@ -182,51 +193,14 @@ func gitRepoWithRunner(t *testing.T) string {
 	return repo
 }
 
-const fakeRemoteSuite = `#!/bin/sh
-parent=$1
-if [ -z "${FAKE_SUITE_CHILD:-}" ]; then
-	FAKE_SUITE_CHILD=1 sh "$0" "$parent" &
-	trap 'echo suite-term >>"$SHIM_LOG"; exit 143' TERM
-else
-	trap 'echo suite-child-term >>"$SHIM_LOG"; exit 143' TERM
-fi
-while kill -0 "$parent" 2>/dev/null; do sleep 0.2; done
-`
-
-func startRemoteSuite(t *testing.T, work, log string) {
-	t.Helper()
-	script := filepath.Join(t.TempDir(), "suite.sh")
-	if err := os.WriteFile(script, []byte(fakeRemoteSuite), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	suite := exec.Command("sh", script, strconv.Itoa(os.Getpid()))
-	suite.Env = childEnv(t, os.Environ(), []string{"SHIM_LOG=" + log})
-	suite.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := suite.Start(); err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan struct{})
-	go func() { _ = suite.Wait(); close(done) }()
-	t.Cleanup(func() {
-		_ = syscall.Kill(-suite.Process.Pid, syscall.SIGKILL)
-		<-done
-	})
-	pgid := strconv.Itoa(suite.Process.Pid)
-	if err := os.WriteFile(filepath.Join(work, "pgid"), []byte(pgid+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestRunTestsInterruptStopsTheRemoteSuiteBeforeRemovingItsWorkdir(t *testing.T) {
+func TestRunTestsInterruptEndsTheMacLockBeforeRemovingItsWorkdir(t *testing.T) {
 	repo := gitRepoWithRunner(t)
-	shims := writeShims(t, map[string]string{"ssh": sshShim, "scp": "#!/bin/sh\n"})
+	shims := writeShims(t, map[string]string{"ssh": sshShim, "scp": "#!/bin/sh\n", "helmee": helmeeLockShim})
 	log := filepath.Join(t.TempDir(), "shim.log")
 	work := filepath.Join(t.TempDir(), "ci-runs", "release-kit.abc123")
 	if err := os.MkdirAll(work, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	startRemoteSuite(t, work, log)
-	scratch := makeRemoteScratch(t, work)
 	cmd := exec.Command("bash", "ci/run-tests.sh")
 	cmd.Dir = repo
 	cmd.Env = childEnv(t, os.Environ(), []string{"SHIM_LOG=" + log, "FAKE_WORK=" + work,
@@ -242,17 +216,15 @@ func TestRunTestsInterruptStopsTheRemoteSuiteBeforeRemovingItsWorkdir(t *testing
 
 	b, _ := os.ReadFile(log)
 	got := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
-	if len(got) == 6 {
-		slices.Sort(got[3:5])
-	}
-	want := []string{"run", "run-killed", "stop", "suite-child-term", "suite-term", "rm"}
+	want := []string{"run", "run-killed", "rm"}
 	if !slices.Equal(got, want) || code != 130 {
-		t.Fatalf("exit %d, remote actions %q; want exit 130, the local run killed, then every process in "+
-			"the recorded group stopped, then its workdir removed", code, b)
+		t.Fatalf("exit %d, remote actions %q; want exit 130, the Mac-side lock run ended, then its workdir removed", code, b)
 	}
-	if _, err := os.Stat(scratch); !os.IsNotExist(err) {
-		t.Fatalf("the interrupted run's scratch %s survived (stat: %v); go test's leftovers would sit in RAM /tmp", scratch, err)
-	}
+}
+
+func readLog(log string) []byte {
+	b, _ := os.ReadFile(log)
+	return b
 }
 
 func removeRecordedScratch(work string) {
@@ -298,23 +270,6 @@ func removeRunScratch(dir, ownedLike string) {
 
 var runScratch = regexp.MustCompile(`^/tmp/ci\.[A-Za-z0-9]{6}$`)
 
-func makeRemoteScratch(t *testing.T, work string) string {
-	t.Helper()
-	out, err := exec.Command("mktemp", "-d", "/tmp/ci.XXXXXX").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := strings.TrimSpace(string(out))
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	if err := os.MkdirAll(filepath.Join(dir, "go-build4242"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(work, "scratch"), []byte(dir+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return dir
-}
-
 func targetSuiteCmd(t *testing.T, log, cover string, env ...string) (*exec.Cmd, string) {
 	t.Helper()
 	home := t.TempDir()
@@ -332,12 +287,12 @@ func targetSuiteCmd(t *testing.T, log, cover string, env ...string) (*exec.Cmd, 
 		removeRecordedScratch(work)
 		removeSeenScratch(seen, work)
 	})
-	cmd := exec.Command("bash", "target-suite.sh", work, "0000000", "go1.26.11", cover, "1", "0")
+	cmd := exec.Command("bash", "target-suite.sh", work, "0000000", "go1.27.5", cover, "1", "0")
 	cmd.Env = childEnv(t, os.Environ(), append([]string{"HOME=" + home, "SHIM_LOG=" + log, "SCRATCH_SEEN=" + seen, "TEST_PID=" + strconv.Itoa(os.Getpid())}, env...), shims)
 	return cmd, work
 }
 
-func TestTargetSuiteRecordsAndHangupKillsTheSuitesWholeProcessGroup(t *testing.T) {
+func TestTargetSuiteHangupKillsTheSuitesWholeProcessGroup(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "shim.log")
 	cmd, work := targetSuiteCmd(t, log, "0")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -345,8 +300,8 @@ func TestTargetSuiteRecordsAndHangupKillsTheSuitesWholeProcessGroup(t *testing.T
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if pgid, err := os.ReadFile(filepath.Join(work, "pgid")); err == nil {
-			if g, err := strconv.Atoi(strings.TrimSpace(string(pgid))); err == nil && g > 1 {
+		if m := regexp.MustCompile(`(?m)^pgid (\d+)$`).FindSubmatch(readLog(log)); m != nil {
+			if g, err := strconv.Atoi(string(m[1])); err == nil && g > 1 {
 				_ = syscall.Kill(-g, syscall.SIGKILL)
 			}
 		}
@@ -356,11 +311,9 @@ func TestTargetSuiteRecordsAndHangupKillsTheSuitesWholeProcessGroup(t *testing.T
 		}
 	})
 	waitForLine(t, log, "started")
-	recorded, err := os.ReadFile(filepath.Join(work, "pgid"))
-	if err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(filepath.Join(work, "pgid")); !os.IsNotExist(err) {
+		t.Fatalf("the suite wrote a process-group record; the Mac-side lock owns the remote group (stat: %v)", err)
 	}
-	waitForLine(t, log, "pgid "+strings.TrimSpace(string(recorded)))
 	if err := cmd.Process.Signal(syscall.SIGHUP); err != nil {
 		t.Fatal(err)
 	}

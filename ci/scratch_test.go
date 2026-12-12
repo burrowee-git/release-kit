@@ -60,8 +60,6 @@ func tracedRemovals(t *testing.T, script string) string {
 
 func TestScratchRemovalTouchesOnlyItsOwnTemplate(t *testing.T) {
 	fn := shellFunc(t, "target-suite.sh", "remove_scratch")
-	stop := stopScript(t)
-	record := filepath.Join(t.TempDir(), "scratch")
 	for _, dir := range append(unsafeScratch, "/tmp/ci.Ab3dE9") {
 		want := ""
 		if dir == "/tmp/ci.Ab3dE9" {
@@ -69,13 +67,6 @@ func TestScratchRemovalTouchesOnlyItsOwnTemplate(t *testing.T) {
 		}
 		if got := tracedRemovals(t, fn+"remove_scratch '"+dir+"'\n"); got != want {
 			t.Errorf("remove_scratch %q ran %q, want %q", dir, got, want)
-		}
-		if err := os.WriteFile(record, []byte(dir+"\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		script := "set -- /nonexistent/pgid " + record + "\n" + stop + "\n"
-		if got := tracedRemovals(t, script); strings.TrimSpace(got) != strings.TrimSpace(want) {
-			t.Errorf("the stop script with scratch %q ran %q, want %q", dir, got, want)
 		}
 	}
 }

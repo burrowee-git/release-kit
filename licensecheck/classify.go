@@ -36,7 +36,7 @@ var (
 )
 
 var titles = []string{
-	"mit license", "the mit license", "the mit license mit", "mit no attribution", "isc license",
+	"mit license", "the mit license", "the mit license mit", "mit license expat", "mit no attribution", "isc license",
 	"bsd 2 clause license", "bsd 3 clause license", "the bsd 2 clause license", "the bsd 3 clause license",
 	"zero clause bsd", "bsd zero clause license", "zlib license", "the zlib license", "the unlicense", "unlicense",
 }

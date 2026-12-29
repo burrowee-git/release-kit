@@ -24,7 +24,7 @@ Brand-agnostic, secret-free Go primitives for cutting **signed, checksummed, CVE
 See [`DEVELOPMENT.md`](https://github.com/burrowee-git/resources/blob/main/docs/guidelines/DEVELOPMENT.md)
 for the standard this code is written and reviewed against: think before coding,
 simplicity first, surgical changes, verify before declaring done
-(`ci/run-tests.sh` must stay green — 59 tests + 1 example / 9 packages; the designed
+(`ci/run-tests.sh` must stay green — 150 tests + 1 example / 10 packages; the designed
 skips are `TestRunTestsProductEqualsTheRegistryProduct`, which skips wherever `helmee` or
 `CODING_ROOT` is absent (the dev box, masdetta-ci), and `TestSignVerifyRoundtrip`, which
 skips where `minisign` is absent).
